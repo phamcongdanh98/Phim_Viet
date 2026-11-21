@@ -22,6 +22,12 @@ echo "• Đã chép vào $APP"
 "$APP/Contents/MacOS/pv-register" register "$APP" >/dev/null 2>&1 || true
 echo "• Đã đăng ký bộ gõ"
 
+# Đăng ký với Launch Services để macOS hiện đúng biểu tượng (app nằm trong ~/Library bị ẩn).
+LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+for a in "$APP" "$APP/Contents/Helpers/PhimVietKey.app" "$APP/Contents/Helpers/PhimVietSettings.app"; do
+    [ -x "$LSREG" ] && "$LSREG" -f "$a" >/dev/null 2>&1 || true
+done
+
 cat <<'MSG'
 
 ✅ Đã cài Phím Việt. Có 2 cách dùng:

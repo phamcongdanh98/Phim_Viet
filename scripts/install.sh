@@ -35,6 +35,12 @@ echo "• Đăng ký input source"
 "$REG" register "$DEST/PhimViet.app" ${ARGS[@]+"${ARGS[@]}"} || true
 
 KEYAPP="$DEST/PhimViet.app/Contents/Helpers/PhimVietKey.app"
+
+# Đăng ký với Launch Services để macOS hiện đúng biểu tượng (app nằm trong ~/Library bị ẩn).
+LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+for a in "$DEST/PhimViet.app" "$DEST/PhimViet.app/Contents/Helpers/PhimVietKey.app" "$DEST/PhimViet.app/Contents/Helpers/PhimVietSettings.app"; do
+    [ -x "$LSREG" ] && "$LSREG" -f "$a" >/dev/null 2>&1 || true
+done
 if [ $OPEN_KEY = 1 ]; then
     # Ký ad-hoc: mỗi bản build là "app mới", quyền cũ vô hiệu → xoá mục cũ để macOS hỏi lại.
     # Ký bằng chứng chỉ ổn định (scripts/make_signing_cert.sh): GIỮ quyền, không xoá.
