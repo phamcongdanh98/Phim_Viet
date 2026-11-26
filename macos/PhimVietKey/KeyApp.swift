@@ -21,6 +21,12 @@ final class KeyApp: NSObject, NSApplicationDelegate {
     private var layoutActive = true
     private var statusItem: NSStatusItem?
     private var permissionTimer: Timer?
+    /// Secure Input (ô mật khẩu; Chrome đôi khi quên tắt) — lúc đó macOS không đưa phím cho Phím Việt Key.
+    private var secure = SecureInputState.off
+    private var secureTimer: Timer?
+    /// Phím Việt Key đang được dùng (nguồn nhập là bàn phím thường) trước khi Secure Input bật — macOS tự chuyển sang
+    /// ABC lúc bị khoá, nên phải nhớ để không cảnh báo khi người dùng đang dùng bộ gõ khác (kể cả Phím Việt IMK).
+    private var inUse = true
 
     private static let navigationKeys: Set<Int64> = [
         123, 124, 125, 126, 115, 119, 116, 121, 117, 114,
@@ -63,6 +69,17 @@ final class KeyApp: NSObject, NSApplicationDelegate {
         }
         buildStatusItem()
         startWhenPermitted(prompt: true)
+        secureTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            self?.checkSecureInput()
+        }
+    }
+
+    private func checkSecureInput() {
+        let s = SecureInput.current { NSRunningApplication(processIdentifier: $0)?.localizedName }
+        guard s != secure else { return }
+        secure = s
+        Log.app.notice("key: secure input \(s.enabled ? "on" : "off", privacy: .public) \(s.ownerName ?? "-", privacy: .public)")
+        updateStatus()
     }
 
     // MARK: quyền
@@ -245,8 +262,10 @@ final class KeyApp: NSObject, NSApplicationDelegate {
         let permitted = tap.isRunning
         // Đang nghỉ vì người dùng chọn bộ gõ khác (vd. Phím Việt bản IMK — đã có biểu tượng V riêng):
         // ẩn đi để thanh menu chỉ có MỘT chữ V.
-        it.isVisible = !permitted || layoutActive
-        it.button?.title = !permitted ? "V!" : (vietnamese ? "V" : "E")
+        if !secure.enabled { inUse = layoutActive }
+        let warn = secure.enabled && inUse
+        it.isVisible = !permitted || (secure.enabled ? inUse : layoutActive)
+        it.button?.title = !permitted ? "V!" : warn ? "V🔒" : (vietnamese ? "V" : "E")
         it.menu = buildMenu(permitted: permitted)
     }
 
@@ -258,6 +277,11 @@ final class KeyApp: NSObject, NSApplicationDelegate {
             if let on { it.state = on ? .on : .off }
             if action == nil { it.isEnabled = false }
             m.addItem(it)
+        }
+        if secure.enabled, inUse, let msg = secure.message, let hint = secure.hint {
+            add("🔒 " + msg, nil)
+            add(hint, nil)
+            m.addItem(.separator())
         }
         if !permitted {
             add("⚠︎ Chưa có quyền Trợ năng (Accessibility)", nil)

@@ -130,3 +130,16 @@ struct PreferencesTests {
         #expect(throws: (any Error).self) { try MacroIO.import(Data("42".utf8)) }
     }
 }
+
+@Suite("SecureInput")
+struct SecureInputTests {
+    @Test func messages() {
+        #expect(SecureInputState.off.message == nil)
+        #expect(SecureInputState.off.hint == nil)
+        let s = SecureInputState(enabled: true, ownerPID: 42, ownerName: "Google Chrome")
+        #expect(s.message == "Google Chrome đang khoá bộ gõ (Secure Input)")
+        #expect(s.hint == "Rời ô mật khẩu; nếu vẫn bị: thoát Google Chrome (⌘Q) rồi mở lại")
+        let unknown = SecureInputState(enabled: true, ownerPID: nil, ownerName: nil)
+        #expect(unknown.message == "Một ứng dụng đang khoá bộ gõ (Secure Input)")
+    }
+}

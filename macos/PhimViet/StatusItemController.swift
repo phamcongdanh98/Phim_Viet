@@ -3,6 +3,10 @@ import Cocoa
 /// Biểu tượng "V"/"E" trên thanh menu (tuỳ chọn, mặc định bật).
 final class StatusItemController: NSObject {
     private var item: NSStatusItem?
+    /// Secure Input đang khoá bộ gõ → hiện "V🔒" và dòng giải thích trong menu.
+    var warning = SecureInputState.off {
+        didSet { if warning != oldValue { update(vietnamese: AppState.shared.activeVietnamese) } }
+    }
 
     func setVisible(_ visible: Bool) {
         if visible, item == nil {
@@ -19,12 +23,20 @@ final class StatusItemController: NSObject {
     }
 
     func update(vietnamese: Bool) {
-        item?.button?.title = vietnamese ? "V" : "E"
+        item?.button?.title = warning.enabled ? "V🔒" : (vietnamese ? "V" : "E")
         item?.menu = buildMenu()
     }
 
     private func buildMenu() -> NSMenu {
         let m = NSMenu()
+        if let msg = warning.message, let hint = warning.hint {
+            for t in ["🔒 " + msg, hint] {
+                let it = NSMenuItem(title: t, action: nil, keyEquivalent: "")
+                it.isEnabled = false
+                m.addItem(it)
+            }
+            m.addItem(.separator())
+        }
         let vn = AppState.shared.activeVietnamese
         let v = NSMenuItem(title: L("Tiếng Việt"), action: #selector(selectVietnamese), keyEquivalent: "")
         v.state = vn ? .on : .off

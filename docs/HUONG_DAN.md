@@ -88,6 +88,7 @@ Ví dụ: `Vie65t Nam` → Việt Nam, `d9uo7ng2` → đường.
 
 | Hiện tượng | Cách xử lý |
 |---|---|
+| **V🔒** trên thanh menu / **Phím Việt bị mờ** trong menu nguồn nhập | Một app đang bật Secure Input (ô mật khẩu) nên macOS khoá mọi bộ gõ không phải của Apple; bấm **V🔒** để xem app nào. Rời ô mật khẩu; nếu vẫn bị (Chrome hay quên tắt), thoát app đó bằng **⌘Q** rồi mở lại |
 | Biểu tượng **V!** / Phím Việt Key không đổi chữ | Chưa có quyền Trợ năng: xem mục 2 bước 2. Xoá mục cũ bằng **−** rồi thêm lại |
 | Gõ không ra dấu dù đã cấp quyền | Kiểm tra đang chọn **ABC** trên thanh menu và biểu tượng là **V** (không phải E) |
 | Không thấy **Phím Việt** trong danh sách nguồn nhập | Đóng/mở lại cửa sổ cài đặt; vẫn không thấy thì đăng xuất rồi đăng nhập lại |

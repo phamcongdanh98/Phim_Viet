@@ -36,6 +36,9 @@ final class AppState {
             self, selector: #selector(inputSourceChanged),
             name: Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String), object: nil,
             suspensionBehavior: .deliverImmediately)
+        secureTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            self?.checkSecureInput()
+        }
         Log.app.info("started, engine \(RustEngine.version, privacy: .public)")
     }
 
@@ -43,10 +46,29 @@ final class AppState {
         DispatchQueue.main.async { [weak self] in self?.refreshStatusItem() }
     }
 
+    /// Người dùng đang dùng Phím Việt (chọn lần cuối khi KHÔNG bị Secure Input) — để chỉ cảnh báo khi đúng là
+    /// Phím Việt bị khoá (macOS tự chuyển sang ABC lúc Secure Input bật).
+    private var prefersUs = false
+    private var secure = SecureInputState.off
+    private var secureTimer: Timer?
+
+    private func checkSecureInput() {
+        let s = SecureInput.current { NSRunningApplication(processIdentifier: $0)?.localizedName }
+        guard s != secure else { return }
+        secure = s
+        Log.app.notice("secure input \(s.enabled ? "on" : "off", privacy: .public) \(s.ownerName ?? "-", privacy: .public)")
+        refreshStatusItem()
+    }
+
     /// Biểu tượng V/E chỉ hiện khi Phím Việt (input method) đang được chọn — chọn ABC (dùng Phím Việt Key)
     /// thì ẩn, để thanh menu không có hai chữ V.
     private func refreshStatusItem() {
-        statusItem.setVisible(prefs.showStatusItem && Self.isSelectedInputSource())
+        let selected = Self.isSelectedInputSource()
+        if !secure.enabled { prefersUs = selected }
+        let warn = secure.enabled && prefersUs
+        statusItem.warning = warn ? secure : .off
+        // Đang bị khoá: luôn hiện cảnh báo, kể cả khi người dùng tắt biểu tượng V/E.
+        statusItem.setVisible((prefs.showStatusItem && selected) || warn)
     }
 
     static func isSelectedInputSource() -> Bool {
