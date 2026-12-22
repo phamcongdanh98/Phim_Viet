@@ -143,3 +143,73 @@ struct SecureInputTests {
         #expect(unknown.message == "Một ứng dụng đang khoá bộ gõ (Secure Input)")
     }
 }
+
+@Suite("SourceRestorer")
+struct SourceRestorerTests {
+    /// Đang dùng Phím Việt rồi vào ô mật khẩu (macOS chuyển sang ABC).
+    private func locked(from source: SourceKind = .ours) -> SourceRestorer {
+        var r = SourceRestorer()
+        _ = r.observe(locked: false, source: source)
+        _ = r.observe(locked: true, source: .layout)
+        return r
+    }
+
+    @Test func stuckOnABCIsRestored() {
+        var r = locked()
+        #expect(r.prefersUs)
+        let v1 = r.observe(locked: false, source: .layout)
+        #expect(v1)
+        let v2 = r.observe(locked: false, source: .layout)
+        #expect(!v2)  // chỉ hẹn một lần
+        let v3 = r.resolve(locked: false, source: .layout)
+        #expect(v3)
+        let v4 = r.resolve(locked: false, source: .layout)
+        #expect(!v4)
+    }
+
+    @Test func macOSRestoresByItself() {
+        var r = locked()
+        let v5 = r.observe(locked: false, source: .layout)
+        #expect(v5)
+        let v6 = r.observe(locked: false, source: .ours)
+        #expect(!v6)
+        let v7 = r.resolve(locked: false, source: .ours)
+        #expect(!v7)
+        #expect(r.prefersUs)
+    }
+
+    @Test func abcUserIsLeftAlone() {
+        var r = locked(from: .layout)
+        let v8 = r.observe(locked: false, source: .layout)
+        #expect(!v8)
+        #expect(!r.prefersUs)
+    }
+
+    @Test func otherInputMethodChosenWhileLockedIsKept() {
+        var r = locked()
+        let v9 = r.observe(locked: false, source: .other)
+        #expect(!v9)
+        #expect(!r.prefersUs)
+    }
+
+    @Test func choosingABCNormallyIsRespected() {
+        var r = SourceRestorer()
+        _ = r.observe(locked: false, source: .ours)
+        let v10 = r.observe(locked: false, source: .layout)
+        #expect(!v10)
+        #expect(!r.prefersUs)
+    }
+
+    @Test func relockWhileWaitingStillRestoresLater() {
+        var r = locked()
+        let v11 = r.observe(locked: false, source: .layout)
+        #expect(v11)
+        let v12 = r.resolve(locked: true, source: .layout)
+        #expect(!v12)
+        #expect(r.prefersUs)
+        let v13 = r.observe(locked: false, source: .layout)
+        #expect(v13)
+        let v14 = r.resolve(locked: false, source: .layout)
+        #expect(v14)
+    }
+}

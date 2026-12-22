@@ -194,3 +194,13 @@ Mỗi mục: **Bối cảnh → Quyết định → Lý do**. Mục mới thêm 
   vẫn cần "Open Anyway".
 - **www:** `www` (≥3 chữ w) luôn giữ phím thô (trước: `ww`), vì gần như chỉ dùng cho địa chỉ web.
 
+## D15. Tự chọn lại Phím Việt sau ô mật khẩu (2026-12-22)
+
+- **Vấn đề (người dùng báo):** gõ mật khẩu xong thì mất dấu tiếng Việt. Secure Input làm macOS chuyển sang ABC rồi tự
+  trả lại; tái hiện được: đang ở ô mật khẩu → sang app khác → quay lại ô đó (macOS không tự chuyển sang ABC nữa) →
+  chọn ABC (⌃Space, menu) → rời ô: macOS **không** trả lại.
+- **Quyết định:** `SourceRestorer` nhớ Phím Việt có đang được dùng trước khi khoá. Hết khoá, chờ 0,6 giây cho macOS tự trả
+  lại; vẫn ở bố cục bàn phím thường thì `TISSelectInputSource`. Không đụng khi người dùng vốn dùng ABC hoặc đã chọn bộ gõ khác.
+- **Đánh đổi:** cố ý chọn ABC ngay trong ô mật khẩu cũng bị chuyển về Phím Việt; chọn ABC sau khi rời ô thì được giữ.
+- Đọc Secure Input ngay khi nhận thông báo đổi nguồn (trước đây dùng giá trị cũ tới 2 giây → quên rằng đang dùng Phím Việt).
+- Log `source …` / `restore source …` (không có nội dung gõ) để tra lỗi sau này.

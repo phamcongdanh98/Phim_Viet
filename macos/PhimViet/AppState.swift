@@ -27,7 +27,6 @@ final class AppState {
     func start() {
         clicks.start()
         activeVietnamese = store.defaultVietnamese
-        refreshStatusItem()
         DistributedNotificationCenter.default().addObserver(
             self, selector: #selector(externalChange),
             name: PreferencesStore.changedNotification, object: nil,
@@ -36,47 +35,81 @@ final class AppState {
             self, selector: #selector(inputSourceChanged),
             name: Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String), object: nil,
             suspensionBehavior: .deliverImmediately)
-        secureTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            self?.checkSecureInput()
-        }
+        syncSource()
+        scheduleSecureCheck()
         Log.app.info("started, engine \(RustEngine.version, privacy: .public)")
     }
 
     @objc private func inputSourceChanged() {
-        DispatchQueue.main.async { [weak self] in self?.refreshStatusItem() }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            Log.app.notice("source \(Self.currentSource().rawValue, privacy: .public) locked=\(IsSecureEventInputEnabled())")
+            self.syncSource()
+        }
     }
 
-    /// Người dùng đang dùng Phím Việt (chọn lần cuối khi KHÔNG bị Secure Input) — để chỉ cảnh báo khi đúng là
-    /// Phím Việt bị khoá (macOS tự chuyển sang ABC lúc Secure Input bật).
-    private var prefersUs = false
+    /// Nhớ Phím Việt có đang được dùng trước khi bị Secure Input khoá — để cảnh báo đúng và chọn lại sau khi hết khoá.
+    private var restorer = SourceRestorer()
     private var secure = SecureInputState.off
     private var secureTimer: Timer?
+    /// Chờ macOS tự trả lại nguồn nhập (đo thực tế < 0,3 giây) trước khi tự chọn lại.
+    private static let restoreDelay: TimeInterval = 0.6
 
-    private func checkSecureInput() {
+    /// Kiểm thưa khi bình thường, dày khi đang bị khoá để phản ứng nhanh lúc rời ô mật khẩu.
+    private func scheduleSecureCheck() {
+        secureTimer = Timer.scheduledTimer(withTimeInterval: secure.enabled ? 0.5 : 2, repeats: false) { [weak self] _ in
+            self?.syncSource()
+            self?.scheduleSecureCheck()
+        }
+    }
+
+    /// Đọc Secure Input và nguồn nhập CÙNG lúc: thông báo chuyển sang ABC có thể tới trước lần kiểm định kỳ,
+    /// dùng trạng thái khoá cũ sẽ tưởng nhầm là người dùng tự bỏ Phím Việt.
+    private func syncSource() {
         let s = SecureInput.current { NSRunningApplication(processIdentifier: $0)?.localizedName }
-        guard s != secure else { return }
-        secure = s
-        Log.app.notice("secure input \(s.enabled ? "on" : "off", privacy: .public) \(s.ownerName ?? "-", privacy: .public)")
+        if s != secure {
+            secure = s
+            Log.app.notice("secure input \(s.enabled ? "on" : "off", privacy: .public) \(s.ownerName ?? "-", privacy: .public)")
+        }
+        if restorer.observe(locked: s.enabled, source: Self.currentSource()) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.restoreDelay) { [weak self] in self?.restoreSource() }
+        }
         refreshStatusItem()
+    }
+
+    private func restoreSource() {
+        guard restorer.resolve(locked: IsSecureEventInputEnabled(), source: Self.currentSource()) else { return }
+        let status = Self.selectOurSource()
+        Log.app.notice("restore source after secure input status=\(status)")
     }
 
     /// Biểu tượng V/E chỉ hiện khi Phím Việt (input method) đang được chọn — chọn ABC (dùng Phím Việt Key)
     /// thì ẩn, để thanh menu không có hai chữ V.
     private func refreshStatusItem() {
-        let selected = Self.isSelectedInputSource()
-        if !secure.enabled { prefersUs = selected }
-        let warn = secure.enabled && prefersUs
+        let warn = secure.enabled && restorer.prefersUs
         statusItem.warning = warn ? secure : .off
         // Đang bị khoá: luôn hiện cảnh báo, kể cả khi người dùng tắt biểu tượng V/E.
-        statusItem.setVisible((prefs.showStatusItem && selected) || warn)
+        statusItem.setVisible((prefs.showStatusItem && Self.currentSource() == .ours) || warn)
     }
 
-    static func isSelectedInputSource() -> Bool {
+    private static let bundleID = Bundle.main.bundleIdentifier ?? "com.phimviet.inputmethod.PhimViet"
+
+    private static func currentSource() -> SourceKind {
         guard let src = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
-              let p = TISGetInputSourceProperty(src, kTISPropertyInputSourceID)
-        else { return true }
-        let id = Unmanaged<CFString>.fromOpaque(p).takeUnretainedValue() as String
-        return id.hasPrefix(Bundle.main.bundleIdentifier ?? "com.phimviet.inputmethod.PhimViet")
+              let id = TISGetInputSourceProperty(src, kTISPropertyInputSourceID),
+              let type = TISGetInputSourceProperty(src, kTISPropertyInputSourceType)
+        else { return .ours }
+        if (Unmanaged<CFString>.fromOpaque(id).takeUnretainedValue() as String).hasPrefix(bundleID) { return .ours }
+        return CFEqual(Unmanaged<CFString>.fromOpaque(type).takeUnretainedValue(), kTISTypeKeyboardLayout)
+            ? .layout : .other
+    }
+
+    private static func selectOurSource() -> OSStatus {
+        let filter = [kTISPropertyInputSourceID as String: bundleID + ".vi"] as CFDictionary
+        guard let list = TISCreateInputSourceList(filter, false)?.takeRetainedValue() as? [TISInputSource],
+              let src = list.first
+        else { return OSStatus(paramErr) }
+        return TISSelectInputSource(src)
     }
 
     @objc private func externalChange(_ n: Notification) {

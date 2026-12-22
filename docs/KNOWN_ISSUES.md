@@ -54,4 +54,4 @@
 | K7 | Nhập mật khẩu trong Terminal/iTerm (`sudo`, `ssh`) khi đang gõ tiếng Việt có thể bị biến đổi (`hoaf123` → `hoà123`) | Terminal không bật Secure Input cho lời nhắc mật khẩu nên bộ gõ vẫn nhận phím (cả bản IMK). Nên thêm Terminal vào **Luôn gõ tiếng Anh** (Cài đặt → Ứng dụng), hoặc bật Terminal → Secure Keyboard Entry |
 | K8 | Raycast/Alfred mở cửa sổ nổi nhưng không thành app phía trước → không nhận cách gửi riêng cho ô tìm kiếm | Dùng cách mặc định; báo lỗi nếu gặp |
 | K9 | App khác giữ Secure Input (Chrome hay quên tắt sau ô mật khẩu) → Phím Việt mờ trong menu, Phím Việt Key không nhận phím | Không thể/không được vượt qua. Cả hai bản tự phát hiện (2 giây/lần) và hiện **V🔒** kèm tên app + cách xử lý (rời ô mật khẩu hoặc ⌘Q app đó) |
-
+| K10 | ~~Gõ mật khẩu xong thì mất dấu tiếng Việt~~ — đã sửa (DECISIONS D15) | Sang app khác rồi quay lại ô mật khẩu, chọn ABC trong lúc đó thì macOS không trả lại; Phím Việt (IMK) tự chọn lại trong khoảng 1 giây sau khi hết khoá |
